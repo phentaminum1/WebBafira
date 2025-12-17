@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BAFIRA Member Check</title>
+<meta name="theme-color" content="#7a3f1d">
+
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,sans-serif; background:linear-gradient(180deg,#7a3f1d,#f4f1ee 45%); min-height:100vh; }
+
+  /* LOADING OVERLAY */
+  #loading { position:fixed; top:0; left:0; right:0; bottom:0; background:#7a3f1d; display:flex; justify-content:center; align-items:center; z-index:9999; opacity:1; transition: opacity 0.8s ease; }
+  #loading img { width:140px; height:auto; border-radius:12px; }
+
+  .app { display:none; min-height:100vh; justify-content:center; align-items:center; padding:16px; opacity:0; transition: opacity 0.8s ease; }
+
+  /* CARD */
+  .card { width:100%; max-width:500px; background:#fff; border-radius:26px; padding:40px; box-shadow:0 25px 60px rgba(0,0,0,.22); }
+  .avatar { display:flex; justify-content:center; margin-bottom:20px; }
+  .avatar img { width:160px; height:auto; border-radius:12px; }
+  .name { text-align:center; font-size:28px; font-weight:700; margin-bottom:10px; }
+  .badge { display:block; width:fit-content; margin:0 auto 28px; padding:10px 20px; border-radius:999px; background:#f0e0d2; color:#7a3f1d; font-weight:700; font-size:16px; }
+
+  .item { display:flex; justify-content:space-between; padding:16px 0; border-bottom:1px solid #eee; font-size:18px; }
+  .label { color:#6b7280; font-weight:600; }
+  .value { font-weight:700; }
+  .item.alamat { flex-direction:column; align-items:center; text-align:center; padding:20px 0; }
+
+  .btn { margin-top:30px; display:block; text-align:center; padding:18px; background:#7a3f1d; color:#fff; border-radius:20px; text-decoration:none; font-weight:700; font-size:18px; }
+  .btn.disabled { background:#d1d5db; pointer-events:none; }
+  .footer { margin-top:18px; text-align:center; font-size:14px; color:#6b7280; }
+</style>
+</head>
+<body>
+
+<!-- LOADING SCREEN -->
+<div id="loading">
+  <img src="https://raw.githubusercontent.com/phentaminum1/Bafira/main/WhatsApp%20Image%202025-12-15%20at%2009.13.49.jpeg" alt="BAFIRA Logo">
+</div>
+
+<!-- MAIN APP -->
+<div class="app" id="app">
+  <div class="card">
+    <div class="avatar">
+      <img id="avatarLogo" src="" alt="Logo">
+    </div>
+    <div class="name" id="nama"></div>
+    <div class="badge" id="status"></div>
+
+    <div class="item">
+      <div class="label">ID</div>
+      <div class="value" id="idMember"></div>
+    </div>
+
+    <div class="item">
+      <div class="label">Kontak</div>
+      <div class="value" id="kontak"></div>
+    </div>
+
+    <div class="item alamat">
+      <div class="label">Alamat</div>
+      <div class="value" id="alamat"></div>
+    </div>
+
+    <a class="btn" id="btnHubungi" href="#" target="_blank">Hubungi Member</a>
+
+    <div class="footer">
+      © BAFIRA • Verifikasi Keanggotaan
+    </div>
+  </div>
+</div>
+
+<script>
+  const SPREADSHEET_ID = "17mKzZqjvbk3IQ6bt3p7aOkEbo6JLIjhdkRslDfblpgE"; // Ganti dengan spreadsheet ID
+  const API_KEY = "AIzaSyAOnjQ0vh8sRnDnzuTcSvQ8veczxGI8ih4"; // Ganti dengan API key Google Cloud
+  const SHEET_NAME = "ANALISIS";
+  const LOGO_URL = "https://raw.githubusercontent.com/phentaminum1/Bafira/main/WhatsApp%20Image%202025-12-15%20at%2009.13.49.jpeg";
+
+  // Ambil ID member dari URL ?id=xxxx
+  const params = new URLSearchParams(window.location.search);
+  const memberId = params.get('id');
+
+  async function fetchMember() {
+    const url = `https://sheets.googleapis.com/v4/spreadsheets/${SPREADSHEET_ID}/values/${SHEET_NAME}?key=${API_KEY}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    if(!data.values) return null;
+
+    const rows = data.values.slice(1); // skip header
+    for (let row of rows) {
+      if(row[3] && row[3].toString() === memberId) { // kolom D = index 3
+        return {
+          id: row[3] || "-",
+          nama: row[5] || "-",
+          alamat: row[6] || "-",
+          kontak: row[10] || "",
+          status: row[8] || "-"
+        };
+      }
+    }
+    return null;
+  }
+
+  fetchMember().then(member => {
+    const loading = document.getElementById('loading');
+    const app = document.getElementById('app');
+
+    if(!member){
+      loading.innerHTML = "<div style='color:#fff; font-size:18px;'>Member tidak ditemukan</div>";
+      return;
+    }
+
+    document.getElementById('idMember').textContent = member.id;
+    document.getElementById('nama').textContent = member.nama;
+    document.getElementById('alamat').textContent = member.alamat;
+    document.getElementById('kontak').textContent = member.kontak || "-";
+    document.getElementById('status').textContent = member.status;
+    document.getElementById('avatarLogo').src = LOGO_URL;
+
+    const kontakClean = member.kontak.replace(/[^0-9]/g,'');
+    const btn = document.getElementById('btnHubungi');
+    if(kontakClean){
+      btn.href = 'https://wa.me/' + kontakClean;
+    } else {
+      btn.classList.add('disabled');
+    }
+
+    // Fade out loading, fade in app
+    setTimeout(() => {
+      loading.style.opacity = '0';
+      setTimeout(()=>{
+        loading.style.display='none';
+        app.style.display='flex';
+        setTimeout(()=>{ app.style.opacity='1'; },50);
+      },800);
+    },1000);
+  });
+</script>
+
+</body>
+</html>
